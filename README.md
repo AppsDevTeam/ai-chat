@@ -592,6 +592,50 @@ claude mcp add --transport http my-app https://example.com/mcp --header "Authori
 [adt/fancyadmin](https://github.com/AppsDevTeam/fancyadmin) ships the integration
 (per-user tokens, endpoint presenter, ACL).
 
+**Sign-in instead of tokens (OAuth).** Clients that cannot send a header - a claude.ai or
+Claude Desktop connector - take just the URL of the server when it speaks the
+[MCP authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+flow: the 401 points to the metadata, the client registers itself, the user signs in to your
+application and approves it, the client gets a token and refreshes it. `Mcp\OAuth\OAuthServer`
+is that authorization server (OAuth 2.1: RFC 9728 protected resource metadata, RFC 8414 server
+metadata, RFC 7591 dynamic client registration, authorization code with PKCE S256 only, rotating
+refresh tokens, public clients without secrets):
+
+```php
+$oauth = new OAuthServer(
+    $store,                                   // your Mcp\OAuth\OAuthStore over your entities
+    issuer: 'https://example.com',
+    resource: 'https://example.com/mcp',      // the MCP endpoint
+    authorizationEndpoint: 'https://example.com/oauth/authorize',
+    tokenEndpoint: 'https://example.com/oauth/token',
+    registrationEndpoint: 'https://example.com/oauth/register',
+    policy: $policy,                          // a refresh checks the owner may still use MCP
+);
+
+// GET /.well-known/oauth-protected-resource[/mcp]  -> $oauth->protectedResourceMetadata()
+// GET /.well-known/oauth-authorization-server      -> $oauth->authorizationServerMetadata()
+// POST /oauth/register                             -> $oauth->register($method, $body)
+// POST /oauth/token                                -> $oauth->token($method, $_POST, $authorizationHeader)
+// GET /oauth/authorize - your page with sign-in:
+$request = $oauth->parseAuthorizationRequest($_GET); // OAuthException: getRedirectUrl() ?? show the error
+// show $request->client->getClientName() and $request->getRedirectHost(), then
+$redirect = $oauth->approve($request, $user);        // or $oauth->deny($request)
+
+// the MCP endpoint answers 401 with the metadata URL:
+new McpEndpoint($server, $authenticator, resourceMetadataUrl: $oauth->getResourceMetadataUrl());
+```
+
+Entities: a client (`OAuthClient` + `OAuthClientTrait`), an authorization code (`OAuthCode` +
+`OAuthCodeTrait`, plus the client and owner associations) and your token entity also
+implementing `OAuthToken` (`OAuthTokenTrait`: refresh token hash and expiration, plus the client
+association). An issued access token is a row of your token table, so `McpTokenAuthenticator`
+needs no change and deleting the row disconnects the client. Redirect URIs: https, http only on
+a loopback address (any port at the request, RFC 8252), or a private-use scheme of an app; the
+client name is self-asserted, so show the redirect host on the consent page. Registration is
+open (RFC 7591), clean up clients without tokens if it gets abused. A strict CSP `form-action`
+blocks the redirect to the client after a POSTed consent form - allow the client or leave
+`form-action` out.
+
 ## Translations
 
 User-facing errors are `AiChatException`s with a translation key; pass a

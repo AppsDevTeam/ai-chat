@@ -33,10 +33,13 @@ final class McpTokenException extends \RuntimeException
 		return $this->getCode();
 	}
 
-	public function toResponse(): McpResponse
+	/**
+	 * @param ?string $resourceMetadataUrl OAuth protected resource metadata for the 401 ({@see OAuth\OAuthServer})
+	 */
+	public function toResponse(?string $resourceMetadataUrl = null): McpResponse
 	{
 		return $this->getStatus() === 403
 			? McpResponse::forbidden($this->getMessage())
-			: McpResponse::unauthorized($this->getMessage());
+			: McpResponse::unauthorized($this->getMessage(), resourceMetadataUrl: $resourceMetadataUrl);
 	}
 }

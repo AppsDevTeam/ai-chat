@@ -11,9 +11,14 @@ namespace ADT\AiChat\Mcp;
  */
 class McpEndpoint
 {
+	/**
+	 * @param ?string $resourceMetadataUrl with OAuth ({@see OAuth\OAuthServer::getResourceMetadataUrl()}) a 401
+	 *     tells the client where to sign in
+	 */
 	public function __construct(
 		private readonly McpServer $server,
 		private readonly McpTokenAuthenticator $authenticator,
+		private readonly ?string $resourceMetadataUrl = null,
 	) {
 	}
 
@@ -32,7 +37,7 @@ class McpEndpoint
 		try {
 			$token = $this->authenticator->authenticate($authorization);
 		} catch (McpTokenException $e) {
-			return $e->toResponse();
+			return $e->toResponse($this->resourceMetadataUrl);
 		}
 
 		$owner = $token->getTokenOwner();

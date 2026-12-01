@@ -48,13 +48,15 @@ final class McpResponse
 
 	/**
 	 * Missing or invalid credentials. The body is a JSON-RPC error without an id, so
-	 * clients that print it show a readable reason.
+	 * clients that print it show a readable reason. With $resourceMetadataUrl (OAuth,
+	 * RFC 9728 5.1) the client finds the authorization server and starts the sign-in.
 	 */
-	public static function unauthorized(string $message = 'Unauthorized', string $realm = 'mcp'): self
+	public static function unauthorized(string $message = 'Unauthorized', string $realm = 'mcp', ?string $resourceMetadataUrl = null): self
 	{
 		$response = self::json(['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => McpServer::ERROR_INVALID_REQUEST, 'message' => $message]], 401);
+		$challenge = sprintf('Bearer realm="%s"', $realm) . ($resourceMetadataUrl !== null ? sprintf(', resource_metadata="%s"', $resourceMetadataUrl) : '');
 
-		return new self(401, $response->body, $response->headers + ['WWW-Authenticate' => sprintf('Bearer realm="%s"', $realm)]);
+		return new self(401, $response->body, $response->headers + ['WWW-Authenticate' => $challenge]);
 	}
 
 	/**
