@@ -570,6 +570,12 @@ check the bearer token and the user's permission first and answer
 account, results are row-capped like in the chat, and chat-only tools (charts,
 tables, CSV export) are never exposed.
 
+**Your own tools over MCP.** `McpServer` takes any `ToolExecutor`; pass its tool names
+in `exposedTools` and give `PiiResponseFilter` `null` when the results carry no personal
+data. Tools are announced as read-only by default - a definition with `annotations`
+(MCP tool hints, e.g. `['readOnlyHint' => false, 'destructiveHint' => true]`) overrides
+that, so clients ask before running tools that change something.
+
 **Files over MCP.** A tool result is text, so an MCP tool gives a file as a
 short-lived link: `Mcp\DownloadStore` keeps the file under a random token (only its
 hash on disk, valid an hour by default) and you route e.g. `mcp/download/<token>`

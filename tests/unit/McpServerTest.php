@@ -59,6 +59,34 @@ class McpServerTest extends \Codeception\Test\Unit
 		$this->assertArrayNotHasKey('required', $tools[0]['inputSchema']);
 	}
 
+	public function testToolDefinitionOverridesAnnotations(): void
+	{
+		$executor = new class implements \ADT\AiChat\ToolExecutor {
+			public function handleToolCall(string $toolName, array $input): array
+			{
+				return ['ok' => true];
+			}
+
+			public function getCustomToolDefinitions(): array
+			{
+				return [[
+					'type' => 'custom',
+					'name' => 'deploy',
+					'description' => 'Deploys an app',
+					'input_schema' => ['type' => 'object', 'properties' => []],
+					'annotations' => ['readOnlyHint' => false, 'destructiveHint' => true],
+				]];
+			}
+		};
+		$server = new McpServer($executor, exposedTools: ['deploy']);
+
+		$tools = json_decode($server->handle('POST', json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']))->body, true)['result']['tools'];
+
+		$this->assertFalse($tools[0]['annotations']['readOnlyHint']);
+		$this->assertTrue($tools[0]['annotations']['destructiveHint']);
+		$this->assertFalse($tools[0]['annotations']['openWorldHint']);
+	}
+
 	public function testToolsCallReturnsJsonText(): void
 	{
 		$this->executor->rows = [['n' => 3]];

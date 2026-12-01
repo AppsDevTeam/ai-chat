@@ -177,7 +177,9 @@ class McpServer
 				'name' => $definition['name'],
 				'description' => $definition['description'] ?? '',
 				'inputSchema' => self::normalizeSchema($definition['input_schema'] ?? ['type' => 'object']),
-				'annotations' => [
+				// Data tools of the chat are read-only; an executor with other tools (deploys,
+				// writes) declares its own hints so clients do not auto-approve them as harmless.
+				'annotations' => ($definition['annotations'] ?? []) + [
 					'readOnlyHint' => true,
 					'destructiveHint' => false,
 					'idempotentHint' => true,
